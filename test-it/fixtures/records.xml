@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<marches source="test">
+  <marche>
+    <id>m1</id>
+    <acheteur>
+      <id>22220001600327</id>
+      <nom>Département des Côtes d'Armor</nom>
+    </acheteur>
+    <montant>12000.5</montant>
+    <dureeMois>12</dureeMois>
+    <lieu typeCode="dep">
+      <code>22</code>
+    </lieu>
+  </marche>
+  <marche>
+    <id>m2</id>
+    <acheteur>
+      <id>22220001600327</id>
+      <nom>Département des Côtes d'Armor</nom>
+    </acheteur>
+    <montant>800</montant>
+    <dureeMois>6</dureeMois>
+    <lieu typeCode="dep">
+      <code>29</code>
+    </lieu>
+  </marche>
+</marches>

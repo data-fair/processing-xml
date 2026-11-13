@@ -1,15 +1,26 @@
-const xml2js = require('xml2js')
-const parser = new xml2js.Parser({ explicitRoot: false, explicitArray: false, attrkey: 'Val', mergeAttrs: false })
-const path = require('path')
-const dot = require('dot-object')
-const converter = require('json-2-csv')
-const fs = require('fs-extra')
+import path from 'node:path'
+import fs from 'fs-extra'
+import xml2js from 'xml2js'
+import dot from 'dot-object'
+import { json2csv } from 'json-2-csv'
+import { baseName, type DatasetRef, type XmlContext } from './utils.ts'
 
-const flatten = function (obj, separateur) {
-  const flatObj = {}
+const parser = new xml2js.Parser({ explicitRoot: false, explicitArray: false, attrkey: 'Val', mergeAttrs: false })
+
+type Row = Record<string, any>
+
+let shouldBeStopped = false
+export const setShouldBeStopped = (v: boolean) => { shouldBeStopped = v }
+export const isStopped = () => shouldBeStopped
+
+/**
+ * Flatten the nested objects of a record, except the deepest ones (objects with no object child are kept as is).
+ */
+const flatten = function (obj: any, separateur: string) {
+  const flatObj: Row = {}
 
   // Recursive function to process each property of the object
-  function flattenRecursive (obj, prefix = '') {
+  function flattenRecursive (obj: any, prefix = '') {
     // Loop through all properties of the object
     for (const prop in obj) {
       let test = false
@@ -33,8 +44,12 @@ const flatten = function (obj, separateur) {
 
   return flatObj
 }
-const flattenObject = function (obj, prefix = '', separateur) {
-  return Object.keys(obj).reduce((acc, k) => {
+
+/**
+ * Flatten all the nested objects of a record (arrays are kept as is).
+ */
+const flattenObject = function (obj: Row, prefix = '', separateur: string): Row {
+  return Object.keys(obj).reduce((acc: Row, k) => {
     const pre = prefix.length ? prefix + separateur : ''
     if (typeof obj[k] === 'object' && obj[k] !== null && !Array.isArray(obj[k])) {
       Object.assign(acc, flattenObject(obj[k], pre + k, separateur))
@@ -45,31 +60,33 @@ const flattenObject = function (obj, prefix = '', separateur) {
   }, {})
 }
 
-module.exports = async (processingConfig, tmpDir, axios, log) => {
+/**
+ * Parse the downloaded XML file and turn its records into flat rows.
+ * In create/update mode the rows are written to `<name>.csv` in tmpDir, in lines mode they are returned, typed after the dataset schema.
+ */
+export default async ({ processingConfig, tmpDir, axios, log }: XmlContext): Promise<Row[] | undefined> => {
   await log.step('Traitement du fichier')
   const separateur = processingConfig.separateur || '/'
-  const tab = []
-  const fileName = path.parse(new URL(processingConfig.url).pathname).name
+  const tab: Row[] = []
+  const fileName = baseName(processingConfig.url)
   const data = await fs.readFile(path.join(tmpDir, fileName + '.xml'))
   await log.info('Fichier lu')
   const result = await parser.parseStringPromise(data)
   await log.info('Fichier parsé')
-  const obj = await dot.dot(result)
-  await dot.object(obj)
-  let nb = 0
-  Object.keys(obj).forEach(_ => {
-    nb++
-  })
+  const obj = dot.dot(result)
+  dot.object(obj)
+  const nb = Object.keys(obj).length
   for (const key in obj) {
     if (key !== 'Val' || nb === 1) {
       for (const key2 in obj[key]) {
+        if (shouldBeStopped) return
         obj[key][key2] = flatten(obj[key][key2], separateur)
         tab.push(obj[key][key2])
       }
     }
   }
   if (processingConfig.datasetMode === 'create' || processingConfig.datasetMode === 'update') {
-    const csv = await converter.json2csv(tab)
+    const csv = json2csv(tab)
     await log.info('Données converties en format csv')
     const lines = csv.split('\n')
     const newHeader = lines[0].replace(/\./g, separateur)
@@ -84,25 +101,25 @@ module.exports = async (processingConfig, tmpDir, axios, log) => {
     for (let i = 0; i < tab.length; i++) {
       tab[i] = flattenObject(tab[i], '', separateur)
     }
-    const datasetSchema = await axios.get(`api/v1/datasets/${processingConfig.dataset.id}/schema`, {
+    const dataset = processingConfig.dataset as DatasetRef
+    const datasetSchema = await axios.get(`api/v1/datasets/${dataset.id}/schema`, {
       params: {
         mimeType: 'application/json',
         enum: false,
         calculated: false
       }
     })
+    // when a key appears several times in the schema, the last occurrence wins
+    const expectedTypes = new Map<string, string | undefined>()
+    for (const field of datasetSchema.data) expectedTypes.set(field.key, field.type)
 
     for (let i = 0; i < tab.length; i++) {
+      if (shouldBeStopped) return
       const lines = tab[i]
-      const newLines = {}
+      const newLines: Row = {}
 
       for (const [key, value] of Object.entries(lines)) {
-        let expectedType = 'string'
-        for (let j = 0; j < datasetSchema.data.length; j++) {
-          if (key === datasetSchema.data[j].key) {
-            expectedType = datasetSchema.data[j].type
-          }
-        }
+        const expectedType = expectedTypes.has(key) ? expectedTypes.get(key) : 'string'
 
         let validatedValue
         if (expectedType !== String(typeof (value))) {
@@ -123,7 +140,7 @@ module.exports = async (processingConfig, tmpDir, axios, log) => {
               validatedValue = parseInt(value)
               break
             default:
-              log.warning(`Type ${expectedType} non pris en charge`)
+              await log.warning(`Type ${expectedType} non pris en charge`)
               // Type non reconnu, on ne fait rien
               continue
           }

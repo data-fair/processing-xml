@@ -1,6 +1,6 @@
 {
   "type": "object",
-  "x-display": "tabs",
+  "layout": "tabs",
   "required": ["datasetMode"],
   "allOf": [{
     "title": "Jeu de données",
@@ -30,7 +30,8 @@
           },
           "layout": {
             "getItems": {
-              "url": "${context.dataFairUrl}/api/v1/datasets?q={q}&select=id,title&${context.ownerFilter}&size=100",
+              "url": "${context.dataFairUrl}/api/v1/datasets?select=id,title&size=50&raw=true&${context.ownerFilter}",
+              "qSearchParam": "q",
               "itemsResults": "data.results",
               "itemTitle": "item.title",
               "itemKey": "item.id"
@@ -52,7 +53,8 @@
           },
           "layout": {
             "getItems": {
-              "url": "${context.dataFairUrl}/api/v1/datasets?q={q}&select=id,title&rest=true&${context.ownerFilter}&size=100",
+              "url": "${context.dataFairUrl}/api/v1/datasets?select=id,title&rest=true&size=50&raw=true&${context.ownerFilter}",
+              "qSearchParam": "q",
               "itemsResults": "data.results",
               "itemTitle": "item.title",
               "itemKey": "item.id"
