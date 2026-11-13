@@ -89,10 +89,9 @@ export default async ({ processingConfig, tmpDir, axios, log }: XmlContext): Pro
   if (processingConfig.datasetMode === 'create' || processingConfig.datasetMode === 'update') {
     const csv = json2csv(tab)
     await log.info('Records converted to csv')
-    const lines = csv.split('\n')
-    const newHeader = lines[0].replace(/\./g, separateur)
-    lines[0] = newHeader
-    const newCsv = lines.join('\n')
+    // only the header line uses the separator, avoid splitting and joining every line of a large csv
+    const headerEnd = csv.indexOf('\n') === -1 ? csv.length : csv.indexOf('\n')
+    const newCsv = csv.slice(0, headerEnd).replace(/\./g, separateur) + csv.slice(headerEnd)
     const fileNameCSV = fileName + '.csv'
     await fs.writeFile(path.join(tmpDir, fileNameCSV), newCsv)
     await log.info(`Csv file created (${fileNameCSV})`)
