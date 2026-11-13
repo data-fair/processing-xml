@@ -3,30 +3,40 @@
   "layout": "tabs",
   "required": ["datasetMode"],
   "allOf": [{
-    "title": "Jeu de données",
+    "title": "Dataset",
+    "x-i18n-title": { "fr": "Jeu de données" },
     "oneOf": [{
-      "title": "Créer un jeu de données",
+      "title": "Dataset creation",
+      "x-i18n-title": { "fr": "Créer un jeu de données", "en": "Create a dataset" },
       "required": ["dataset"],
       "properties": {
         "datasetMode": { "type": "string", "const": "create", "title": "Action" },
         "dataset": {
           "type": "object",
           "properties": {
-            "title": {"type": "string", "title": "Titre (laissez vide pour utiliser le nom de fichier téléchargé)"}
+            "title": {
+              "type": "string",
+              "title": "Dataset title",
+              "x-i18n-title": { "fr": "Titre (laissez vide pour utiliser le nom de fichier téléchargé)", "en": "Title (leave empty to use the downloaded file name)" },
+              "description": "The dataset is created on the first run, the processing then updates it on the next runs.",
+              "x-i18n-description": { "fr": "Le jeu de données est créé lors de la première exécution, le traitement le met ensuite à jour lors des exécutions suivantes." }
+            }
           }
         }
       }
     }, {
-      "title": "Mettre à jour un jeu de données (fichier)",
+      "title": "File update",
+      "x-i18n-title": { "fr": "Mettre à jour un jeu de données (fichier)", "en": "Update a dataset (file)" },
       "required": ["dataset"],
       "properties": {
         "datasetMode": { "type": "string", "const": "update" },
         "dataset": {
           "type": "object",
-          "title": "Jeu de données",
+          "title": "Existing dataset",
+          "x-i18n-title": { "fr": "Jeu de données", "en": "Dataset" },
           "properties": {
-            "id": {"type": "string", "title": "Identifiant"},
-            "title": {"type": "string", "title": "Titre"}
+            "id": { "type": "string", "title": "ID", "x-i18n-title": { "fr": "Identifiant" } },
+            "title": { "type": "string", "title": "Title", "x-i18n-title": { "fr": "Titre" } }
           },
           "layout": {
             "getItems": {
@@ -40,16 +50,20 @@
         }
       }
     }, {
-      "title": "Mettre à jour des lignes d'un jeu de données (incrémental)",
+      "title": "Lines update",
+      "x-i18n-title": { "fr": "Mettre à jour des lignes d'un jeu de données (incrémental)", "en": "Update the lines of a dataset (incremental)" },
       "required": ["dataset"],
       "properties": {
         "datasetMode": { "type": "string", "const": "lines" },
         "dataset": {
           "type": "object",
-          "title": "Jeu de données",
+          "title": "Existing dataset",
+          "x-i18n-title": { "fr": "Jeu de données", "en": "Dataset" },
+          "description": "Only editable datasets are listed. The values are converted to the types of the dataset columns.",
+          "x-i18n-description": { "fr": "Seuls les jeux de données éditables sont proposés. Les valeurs sont converties dans les types des colonnes du jeu de données." },
           "properties": {
-            "id": {"type": "string", "title": "Identifiant"},
-            "title": {"type": "string", "title": "Titre"}
+            "id": { "type": "string", "title": "ID", "x-i18n-title": { "fr": "Identifiant" } },
+            "title": { "type": "string", "title": "Title", "x-i18n-title": { "fr": "Titre" } }
           },
           "layout": {
             "getItems": {
@@ -64,16 +78,23 @@
       }
     }]
   }, {
-    "title": "Paramètres",
+    "title": "Parameters",
+    "x-i18n-title": { "fr": "Paramètres" },
     "required": ["url", "separateur"],
     "properties": {
       "url": {
         "type": "string",
-        "title": "URL du fichier XML"
+        "title": "XML file URL",
+        "x-i18n-title": { "fr": "URL du fichier XML" },
+        "description": "Address of an XML file, or of a zip archive containing one.",
+        "x-i18n-description": { "fr": "Adresse d'un fichier XML, ou d'une archive zip qui en contient un." }
       },
       "separateur": {
         "type": "string",
-        "title": "Séparateur des balises imbriquées",
+        "title": "Nested tags separator",
+        "x-i18n-title": { "fr": "Séparateur des balises imbriquées" },
+        "description": "Joins the names of nested tags to build the column keys, for example `buyer/name`.",
+        "x-i18n-description": { "fr": "Joint les noms des balises imbriquées pour construire les clés des colonnes, par exemple `acheteur/nom`." },
         "default": "/"
       }
     }
