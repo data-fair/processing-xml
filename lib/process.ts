@@ -65,14 +65,14 @@ const flattenObject = function (obj: Row, prefix = '', separateur: string): Row 
  * In create/update mode the rows are written to `<name>.csv` in tmpDir, in lines mode they are returned, typed after the dataset schema.
  */
 export default async ({ processingConfig, tmpDir, axios, log }: XmlContext): Promise<Row[] | undefined> => {
-  await log.step('Traitement du fichier')
+  await log.step('Processing the file')
   const separateur = processingConfig.separateur || '/'
   const tab: Row[] = []
   const fileName = baseName(processingConfig.url)
   const data = await fs.readFile(path.join(tmpDir, fileName + '.xml'))
-  await log.info('Fichier lu')
+  await log.info(`Read ${fileName}.xml (${data.length} bytes)`)
   const result = await parser.parseStringPromise(data)
-  await log.info('Fichier parsé')
+  await log.info('XML parsed')
   const obj = dot.dot(result)
   dot.object(obj)
   const nb = Object.keys(obj).length
@@ -85,19 +85,20 @@ export default async ({ processingConfig, tmpDir, axios, log }: XmlContext): Pro
       }
     }
   }
+  await log.info(`${tab.length} records found`)
   if (processingConfig.datasetMode === 'create' || processingConfig.datasetMode === 'update') {
     const csv = json2csv(tab)
-    await log.info('Données converties en format csv')
+    await log.info('Records converted to csv')
     const lines = csv.split('\n')
     const newHeader = lines[0].replace(/\./g, separateur)
     lines[0] = newHeader
     const newCsv = lines.join('\n')
     const fileNameCSV = fileName + '.csv'
     await fs.writeFile(path.join(tmpDir, fileNameCSV), newCsv)
-    await log.info('Fichier csv créé')
+    await log.info(`Csv file created (${fileNameCSV})`)
     await fs.remove(path.join(tmpDir, fileName + '.xml'))
   } else if (processingConfig.datasetMode === 'lines') {
-    await log.step('Mettre à jour des lignes d\'un jeu de données (incrémental)')
+    await log.step('Preparing the lines of the dataset (incremental update)')
     for (let i = 0; i < tab.length; i++) {
       tab[i] = flattenObject(tab[i], '', separateur)
     }
@@ -111,6 +112,8 @@ export default async ({ processingConfig, tmpDir, axios, log }: XmlContext): Pro
     })
     // when a key appears several times in the schema, the last occurrence wins
     const expectedTypes = new Map<string, string | undefined>()
+    // the values of a key whose column type is not supported are skipped, warn once per key
+    const unsupported = new Map<string, string | undefined>()
     for (const field of datasetSchema.data) expectedTypes.set(field.key, field.type)
 
     for (let i = 0; i < tab.length; i++) {
@@ -140,8 +143,8 @@ export default async ({ processingConfig, tmpDir, axios, log }: XmlContext): Pro
               validatedValue = parseInt(value)
               break
             default:
-              await log.warning(`Type ${expectedType} non pris en charge`)
-              // Type non reconnu, on ne fait rien
+              // unknown type, the value is skipped
+              unsupported.set(key, expectedType)
               continue
           }
         } else {
@@ -150,6 +153,9 @@ export default async ({ processingConfig, tmpDir, axios, log }: XmlContext): Pro
         newLines[key] = validatedValue
       }
       tab[i] = newLines
+    }
+    for (const [key, type] of unsupported) {
+      await log.warning(`The type "${type}" of the column "${key}" is not supported, its values are ignored`)
     }
     return tab
   }

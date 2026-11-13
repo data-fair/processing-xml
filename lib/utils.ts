@@ -26,7 +26,7 @@ export const withRetry429 = async <T>(fn: () => Promise<T>, log: XmlContext['log
       const status = err?.status ?? err?.response?.status
       if (status !== 429 || attempt >= retries) throw err
       attempt++
-      await log.warning(`429 reçu de data-fair, pause de ${delayMs / 1000}s avant nouvelle tentative (${attempt}/${retries})`)
+      await log.warning(`data-fair answered 429 (too many requests), retrying in ${delayMs / 1000}s (${attempt}/${retries})`)
       await new Promise(resolve => setTimeout(resolve, delayMs))
     }
   }

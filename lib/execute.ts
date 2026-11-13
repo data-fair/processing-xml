@@ -17,7 +17,7 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
 
   // a stopped run must never publish a truncated dataset
   if (isStopped()) {
-    await log.warning('Traitement interrompu, pas de publication')
+    await log.warning('Processing interrupted, nothing was published')
     return
   }
 

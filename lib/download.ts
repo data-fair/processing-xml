@@ -11,14 +11,14 @@ const execFile = promisify(execFileCb)
  * Download the XML file (or a zip archive containing it) into tmpDir as `<name>.xml`.
  */
 export default async ({ processingConfig, tmpDir, axios, log }: XmlContext) => {
-  await log.step('Téléchargement du fichier')
+  await log.step('Downloading the file')
 
   let res
   try {
     // the worker's axios follows no redirect by default, a remote source often redirects (http -> https, CDN)
     res = await axios.get(processingConfig.url, { responseType: 'stream', maxRedirects: 5, timeout: 60000 })
   } catch (err: any) {
-    if ((err.status ?? err.response?.status) === 404) throw new Error(`Le fichier n'existe pas (${processingConfig.url})`)
+    if ((err.status ?? err.response?.status) === 404) throw new Error(`File not found (HTTP 404): ${processingConfig.url}`)
     throw err
   }
 
@@ -29,9 +29,9 @@ export default async ({ processingConfig, tmpDir, axios, log }: XmlContext) => {
 
   // creating empty file before streaming seems to fix some weird bugs with NFS
   await fs.ensureFile(file)
-  await log.info(`Récupération du fichier ${fileName}`)
+  await log.info(`Downloading ${processingConfig.url} to ${fileName}`)
   await pipeline(res.data, fs.createWriteStream(file))
-  await log.info(`Fichier récupéré dans ${fileName}`)
+  await log.info(`Downloaded ${fileName} (${(await fs.stat(file)).size} bytes)`)
 
   if (extension === 'zip') {
     // Try to prevent weird bug with NFS by forcing syncing file before reading it
@@ -39,7 +39,7 @@ export default async ({ processingConfig, tmpDir, axios, log }: XmlContext) => {
     await fs.fsync(fd)
     await fs.close(fd)
 
-    await log.info(`Extraction de l'archive ${fileName}`)
+    await log.info(`Extracting the archive ${fileName}`)
     try {
       await execFile('unzip', ['-o', file, '-d', tmpDir])
       const files: string[] = []
@@ -56,8 +56,8 @@ export default async ({ processingConfig, tmpDir, axios, log }: XmlContext) => {
           break
         }
       }
-    } catch (err) {
-      await log.warning('Impossible d\'extraire l\'archive, le fichier est peut-être déjà extrait')
+    } catch (err: any) {
+      await log.warning(`Could not extract the archive ${fileName}`, err.stderr || err.message)
     }
     // remove the zip file
     await fs.remove(file)
